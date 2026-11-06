@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">APK Template</string>
+    <string name="hello">Template app is running.</string>
+    <string name="test_button">Run GUI test</string>
+    <string name="clicks_format">Button clicked %1$d time(s) — UI works.</string>
+    <string name="toast_ok">Test OK</string>
+    <string name="device_info">Android %1$s (API %2$d)</string>
+</resources>

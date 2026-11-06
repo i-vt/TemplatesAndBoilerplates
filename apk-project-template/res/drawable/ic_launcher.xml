@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- antennae -->
+    <path
+        android:strokeColor="#2E7D32"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M18,13 L15,6" />
+    <path
+        android:strokeColor="#2E7D32"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M30,13 L33,6" />
+    <!-- head (circle approximated with cubic beziers; arcs are unsupported) -->
+    <path
+        android:fillColor="#4CAF50"
+        android:pathData="M24,13 C30.08,13 35,17.92 35,24 C35,30.08 30.08,35 24,35 C17.92,35 13,30.08 13,24 C13,17.92 17.92,13 24,13 Z" />
+    <!-- eyes -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17,21 h4 v4 h-4 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,21 h4 v4 h-4 Z" />
+</vector>
