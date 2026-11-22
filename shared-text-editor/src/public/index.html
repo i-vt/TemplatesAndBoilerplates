@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Shared Text and Files</title>
+  <meta name="description" content="Share live text and files with everyone in a room.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236750a4'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%9C%8F%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header surface-elevated">
+      <div class="header-group">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </span>
+        <div class="title-block">
+          <h1>Live Shared Text and Files</h1>
+          <p class="subtitle">One room. One live text. Shared files.</p>
+        </div>
+      </div>
+      <div class="header-group">
+        <div class="segmented" id="themeSegmented" role="radiogroup" aria-label="Color theme" data-active="dark">
+          <span class="segment-pill" aria-hidden="true"></span>
+          <label class="segment">
+            <input type="radio" name="theme" value="light" id="themeLight">
+            <span>Light</span>
+          </label>
+          <label class="segment">
+            <input type="radio" name="theme" value="dark" id="themeDark" checked>
+            <span>Dark</span>
+          </label>
+        </div>
+        <span class="self-avatar-chip" id="selfAvatarChip" hidden data-tooltip="This avatar is you. The server keeps it with your session cookie." data-tooltip-pos="bottom">
+          <img id="selfAvatar" alt="Your avatar" width="28" height="28">
+        </span>
+        <span class="status-pill" id="statusPill" data-tooltip="Live means your changes reach the room at once." data-tooltip-pos="bottom">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Offline</span>
+        </span>
+      </div>
+    </header>
+
+    <nav class="room-bar surface-outlined" aria-label="Room controls">
+      <div class="common-region">
+        <span class="region-label" id="roomRegionLabel">Room</span>
+        <div class="region-body">
+          <div class="tooltip-anchor" data-tooltip="Enter a room code, then press Join. Letters, numbers, dashes, and underscores work.">
+            <input id="roomCode" class="input" placeholder="Room code" maxlength="32" autocomplete="off" spellcheck="false"
+                   aria-describedby="roomCodeHint">
+          </div>
+          <button type="button" id="joinRoomBtn" class="btn btn-filled" data-tooltip="Open the room with this code. Everyone with the code sees the same text and files.">Join</button>
+          <button type="button" id="newRoomBtn" class="btn btn-tonal" data-tooltip="Create a fresh room and open it. The old room stays as it is.">New room</button>
+          <button type="button" id="copyRoomBtn" class="btn btn-text" data-tooltip="Copy a link to this room for others.">Copy link</button>
+        </div>
+        <p class="hint" id="roomCodeHint">Tip: share the link or the code. The room keeps its text and files.</p>
+      </div>
+    </nav>
+
+    <main class="layout">
+      <section class="card card-filled editor-card" aria-labelledby="editorTitle">
+        <div class="card-header">
+          <div>
+            <h2 id="editorTitle">Shared text</h2>
+            <p class="card-subtitle">Type here. Everyone in the room sees the text as you type.</p>
+          </div>
+          <div class="presence" aria-label="Sessions in this room">
+            <span class="presence-stack" id="presenceStack"></span>
+            <span class="presence-count" id="presenceCount"></span>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="copyTextBtn" class="icon-btn" data-tooltip="Copy all text to the clipboard." aria-label="Copy text">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            </button>
+            <button type="button" id="fullscreenBtn" class="icon-btn" data-tooltip="Open the editor in full screen for more space." aria-label="Expand editor">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="tooltip-anchor" data-tooltip="Everyone in this room sees this text live. Drag the corner to resize it.">
+          <textarea id="editor" class="editor" rows="12" placeholder="Start typing. The room sees your text at once."
+                    aria-describedby="editorHint"></textarea>
+        </div>
+        <div class="card-footer">
+          <span id="charCount">0 characters</span>
+          <span class="hint" id="editorHint">Drag the corner to resize. Use the corner button for full screen.</span>
+        </div>
+      </section>
+
+      <section class="card card-outlined files-card" aria-labelledby="filesTitle">
+        <div class="card-header">
+          <div>
+            <h2 id="filesTitle">Shared files</h2>
+            <p class="card-subtitle">Drop files here or pick them from your device.</p>
+          </div>
+        </div>
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button"
+             aria-label="Upload a file. Press Enter to pick a file, or drag a file onto this area."
+             data-tooltip="Click to pick a file, or drag one or more files onto this area.">
+          <span class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="m12 4 4 4"/><path d="M12 4 8 8"/><path d="M12 4v12"/></svg>
+          </span>
+          <p class="drop-title"><strong>Click to choose a file</strong> or drag it here</p>
+          <p class="hint">Files are shared with this room at once.</p>
+        </div>
+        <input id="fileInput" type="file" hidden>
+        <ul id="fileList" class="file-list"></ul>
+        <p id="filesEmpty" class="empty-state">No files yet. Shared files show up here.</p>
+      </section>
+    </main>
+  </div>
+
+  <div id="editorOverlay" class="editor-overlay" hidden>
+    <div class="overlay-panel" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+      <div class="card-header">
+        <div>
+          <h2 id="overlayTitle">Shared text, full screen</h2>
+          <p class="card-subtitle">Press Escape or Close to go back. Your text stays in sync.</p>
+        </div>
+        <div class="card-actions">
+          <button type="button" id="overlayCopy" class="icon-btn" data-tooltip="Copy all text to the clipboard." aria-label="Copy text">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+          </button>
+          <button type="button" id="overlayClose" class="icon-btn" data-tooltip="Close full screen and go back." aria-label="Close full screen">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <textarea id="overlayEditor" class="editor overlay-editor" aria-label="Shared text, full screen"></textarea>
+      <div class="card-footer"><span id="overlayCount">0 characters</span></div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toast-region" aria-live="polite"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

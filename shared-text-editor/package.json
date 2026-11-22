@@ -1,0 +1,28 @@
+{
+  "name": "shared-text-editor",
+  "version": "1.0.0",
+  "description": "Live shared text editor and file sharing per room.",
+  "license": "MIT",
+  "private": true,
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/",
+    "test:unit": "node --test tests/unit/",
+    "test:e2e": "node --test tests/e2e/",
+    "smoke": "bash scripts/smoke.sh",
+    "docs:screenshots": "node scripts/capture-screenshots.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.0.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.48.2",
+    "socket.io-client": "^4.8.1"
+  }
+}
