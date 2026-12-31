@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Speaker Sorter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,300&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0e0f13;
+    --surface: #16171d;
+    --surface-hover: #1e1f27;
+    --border: #2a2b35;
+    --text: #e4e4e9;
+    --text-dim: #8b8c99;
+    --text-muted: #55566a;
+    --speaker0: #4ecdc4;
+    --speaker0-bg: rgba(78,205,196,0.08);
+    --speaker1: #ff6b6b;
+    --speaker1-bg: rgba(255,107,107,0.08);
+    --speaker2: #ffd93d;
+    --speaker2-bg: rgba(255,217,61,0.08);
+    --unknown: #7b7d8b;
+    --unknown-bg: rgba(123,125,139,0.08);
+    --accent: #6c63ff;
+    --accent-glow: rgba(108,99,255,0.3);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+
+  /* ── Header ── */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(14,15,19,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; align-items: center; gap: 24px;
+    flex-wrap: wrap;
+  }
+  .header h1 {
+    font-size: 20px; font-weight: 700; letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--speaker0), var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+  }
+  .header-stats {
+    font-size: 13px; color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .header-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+
+  .speaker-control {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--text-dim);
+  }
+  .speaker-control label { white-space: nowrap; }
+  .num-input {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; width: 48px; text-align: center;
+    padding: 6px 4px; border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    -moz-appearance: textfield;
+  }
+  .num-input::-webkit-inner-spin-button,
+  .num-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .num-input:focus { border-color: var(--accent); }
+
+  .btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500;
+    padding: 8px 18px; border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+  .btn-primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .btn-primary:hover { box-shadow: 0 0 20px var(--accent-glow); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Progress bar ── */
+  .progress-bar {
+    width: 100%;
+    padding: 0 32px;
+    display: none;
+  }
+  .progress-bar.active { display: block; }
+  .progress-track {
+    height: 3px; background: var(--border); border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--speaker0), var(--accent));
+    border-radius: 2px; transition: width 0.3s;
+    width: 0%;
+  }
+  .progress-label {
+    font-size: 12px; color: var(--text-dim); margin-top: 6px; padding-bottom: 8px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── Filters ── */
+  .filter-bar {
+    display: flex; gap: 8px; padding: 16px 32px;
+    flex-wrap: wrap; align-items: center;
+  }
+  .filter-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500;
+    padding: 6px 16px; border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .filter-btn:hover { border-color: var(--text-dim); color: var(--text); }
+  .filter-btn.active { border-color: var(--accent); color: var(--text); background: rgba(108,99,255,0.1); }
+  .filter-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .filter-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; opacity: 0.6;
+  }
+
+  .search-input {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    width: 200px;
+    margin-left: auto;
+    transition: border-color 0.15s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--text-muted); }
+
+  /* ── Entry list ── */
+  .entries { padding: 0 32px 60px; }
+
+  .entry {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 8px;
+    background: var(--surface);
+    transition: all 0.15s;
+    align-items: start;
+  }
+  .entry:hover { border-color: var(--text-muted); background: var(--surface-hover); }
+
+  .play-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: none; background: var(--surface-hover);
+    color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .play-btn:hover { background: var(--accent); }
+  .play-btn.playing { background: var(--accent); }
+  .play-btn svg { width: 18px; height: 18px; }
+
+  .entry-content { min-width: 0; }
+
+  .entry-meta {
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 6px;
+  }
+  .entry-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; font-weight: 600;
+    color: var(--text);
+  }
+  .speaker-badge {
+    font-size: 11px; font-weight: 600;
+    padding: 2px 10px; border-radius: 10px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .speaker-badge[data-speaker="0"] { background: var(--speaker0-bg); color: var(--speaker0); }
+  .speaker-badge[data-speaker="1"] { background: var(--speaker1-bg); color: var(--speaker1); }
+  .speaker-badge[data-speaker="2"] { background: var(--speaker2-bg); color: var(--speaker2); }
+  .speaker-badge[data-speaker="-1"] { background: var(--unknown-bg); color: var(--unknown); }
+
+  .entry-duration {
+    font-size: 12px; color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .entry-lang {
+    font-size: 11px; color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+    opacity: 0.6;
+  }
+
+  .entry-text {
+    font-size: 14px; color: var(--text-dim);
+    line-height: 1.6;
+    max-height: 4.8em; overflow: hidden;
+    position: relative;
+    transition: max-height 0.3s;
+  }
+  .entry-text.expanded { max-height: none; }
+  .entry-text.truncated::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 2em;
+    background: linear-gradient(transparent, var(--surface));
+    pointer-events: none;
+  }
+  .entry:hover .entry-text.truncated::after {
+    background: linear-gradient(transparent, var(--surface-hover));
+  }
+
+  .expand-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; color: var(--accent);
+    background: none; border: none; cursor: pointer;
+    padding: 4px 0; margin-top: 2px;
+  }
+
+  /* ── Audio waveform / seek bar (inline) ── */
+  .audio-seek {
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 8px;
+    cursor: pointer;
+    position: relative;
+    display: none;
+  }
+  .audio-seek.visible { display: block; }
+  .audio-seek-fill {
+    height: 100%; border-radius: 2px;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state h2 { font-size: 18px; color: var(--text-dim); margin-bottom: 8px; }
+  .empty-state p { font-size: 14px; max-width: 400px; margin: 0 auto; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Speaker Sorter</h1>
+  <span class="header-stats" id="stats">—</span>
+  <div class="header-actions">
+    <div class="speaker-control">
+      <label for="numSpeakers">Speakers:</label>
+      <input type="number" id="numSpeakers" class="num-input" value="3" min="2" max="20">
+    </div>
+    <button class="btn" id="reclusterBtn" onclick="recluster()" disabled>
+      🔄 Re-identify Speakers
+    </button>
+    <button class="btn btn-primary" id="processBtn" onclick="startProcessing()">
+      ▶ Process Files
+    </button>
+  </div>
+</div>
+
+<div class="progress-bar" id="progressBar">
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-label" id="progressLabel">Starting…</div>
+</div>
+
+<div class="filter-bar" id="filterBar" style="display:none;"></div>
+
+<div class="entries" id="entries">
+  <div class="empty-state" id="emptyState">
+    <h2>No results yet</h2>
+    <p>Mount your OGG files into <code>/data/audio</code> and click <strong>Process Files</strong> to start speaker identification and transcription.</p>
+  </div>
+</div>
+
+<!-- Hidden audio element -->
+<audio id="globalAudio" preload="none"></audio>
+
+<script>
+// ── Dynamic speaker colors ──
+const SPEAKER_COLORS = [
+  '#4ecdc4','#ff6b6b','#ffd93d','#a78bfa','#f97316',
+  '#06b6d4','#ec4899','#84cc16','#f43f5e','#8b5cf6',
+  '#14b8a6','#eab308','#6366f1','#d946ef','#0ea5e9',
+  '#ef4444','#22c55e','#f59e0b','#3b82f6','#e879f9',
+];
+const UNKNOWN_COLOR = '#7b7d8b';
+
+function speakerColor(idx) {
+  if (idx < 0) return UNKNOWN_COLOR;
+  return SPEAKER_COLORS[idx % SPEAKER_COLORS.length];
+}
+function speakerBg(idx) {
+  const c = speakerColor(idx);
+  // Convert hex to rgba with 0.08 alpha
+  const r = parseInt(c.slice(1,3),16), g = parseInt(c.slice(3,5),16), b = parseInt(c.slice(5,7),16);
+  return `rgba(${r},${g},${b},0.08)`;
+}
+function speakerName(idx) {
+  return idx < 0 ? 'Unknown' : `Speaker ${idx + 1}`;
+}
+
+const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"/></svg>';
+const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>';
+
+let allEntries = [];
+let currentFilter = 'all';
+let searchQuery = '';
+let currentlyPlaying = null;
+const audioEl = document.getElementById('globalAudio');
+
+// ── Load results ──
+async function loadResults() {
+  try {
+    const res = await fetch('/api/results');
+    const data = await res.json();
+    if (data.files && data.files.length > 0) {
+      allEntries = data.files.sort((a, b) => a.sort_key.localeCompare(b.sort_key));
+      buildFilterBar();
+      renderEntries();
+      document.getElementById('filterBar').style.display = 'flex';
+      document.getElementById('stats').textContent = `${allEntries.length} files processed`;
+      document.getElementById('reclusterBtn').disabled = false;
+    }
+  } catch(e) { console.error(e); }
+}
+
+// ── Dynamic filter bar ──
+function buildFilterBar() {
+  const bar = document.getElementById('filterBar');
+  const counts = {};
+  allEntries.forEach(e => {
+    const k = String(e.speaker);
+    counts[k] = (counts[k] || 0) + 1;
+  });
+
+  // Collect unique speaker IDs, sorted (non-negative first, then -1)
+  const speakerIds = [...new Set(allEntries.map(e => e.speaker))].sort((a,b) => {
+    if (a < 0 && b >= 0) return 1;
+    if (a >= 0 && b < 0) return -1;
+    return a - b;
+  });
+
+  let html = `<button class="filter-btn active" onclick="setFilter('all', this)">
+    All <span class="filter-count">${allEntries.length}</span>
+  </button>`;
+
+  speakerIds.forEach(id => {
+    const color = speakerColor(id);
+    const name = speakerName(id);
+    const count = counts[String(id)] || 0;
+    html += `<button class="filter-btn" onclick="setFilter('${id}', this)">
+      <span class="filter-dot" style="background:${color}"></span>
+      ${name} <span class="filter-count">${count}</span>
+    </button>`;
+  });
+
+  html += `<input type="text" class="search-input" placeholder="Search transcripts…"
+           value="${searchQuery}" oninput="searchFilter(this.value)">`;
+  bar.innerHTML = html;
+}
+
+function formatDuration(sec) {
+  if (!sec || sec < 1) return '0s';
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  if (m === 0) return `${s}s`;
+  return `${m}m ${s}s`;
+}
+
+function renderEntries() {
+  const container = document.getElementById('entries');
+  const filtered = allEntries.filter(e => {
+    if (currentFilter !== 'all' && String(e.speaker) !== currentFilter) return false;
+    if (searchQuery && !e.text.toLowerCase().includes(searchQuery) &&
+        !e.display_name.toLowerCase().includes(searchQuery)) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty-state"><h2>No matches</h2><p>Try a different filter or search term.</p></div>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(e => {
+    const textLen = e.text.length;
+    const truncated = textLen > 200;
+    const color = speakerColor(e.speaker);
+    const bg = speakerBg(e.speaker);
+    const name = speakerName(e.speaker);
+    return `
+      <div class="entry" data-filename="${e.filename}">
+        <button class="play-btn" id="play-${e.filename}" onclick="togglePlay('${e.filename}')">
+          ${PLAY_SVG}
+        </button>
+        <div class="entry-content">
+          <div class="entry-meta">
+            <span class="entry-name">${e.display_name}</span>
+            <span class="speaker-badge" style="background:${bg};color:${color}">${name}</span>
+            <span class="entry-duration">${formatDuration(e.duration)}</span>
+            <span class="entry-lang">${e.language || ''}</span>
+          </div>
+          <div class="entry-text ${truncated ? 'truncated' : ''}" id="text-${e.filename}">
+            ${escapeHtml(e.text) || '<em style="opacity:0.4">No speech detected</em>'}
+          </div>
+          ${truncated ? `<button class="expand-btn" onclick="toggleExpand('${e.filename}', this)">Show more</button>` : ''}
+          <div class="audio-seek" id="seek-${e.filename}" onclick="seekAudio(event, '${e.filename}')">
+            <div class="audio-seek-fill" id="seekfill-${e.filename}"></div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderEntries();
+}
+
+function searchFilter(q) {
+  searchQuery = q.toLowerCase();
+  renderEntries();
+}
+
+function toggleExpand(filename, btn) {
+  const el = document.getElementById('text-' + filename);
+  el.classList.toggle('expanded');
+  el.classList.toggle('truncated');
+  btn.textContent = el.classList.contains('expanded') ? 'Show less' : 'Show more';
+}
+
+// ── Audio playback ──
+function togglePlay(filename) {
+  if (currentlyPlaying === filename) {
+    audioEl.pause();
+    setPlayState(filename, false);
+    currentlyPlaying = null;
+    return;
+  }
+  if (currentlyPlaying) {
+    setPlayState(currentlyPlaying, false);
+  }
+  audioEl.src = '/api/audio/' + filename;
+  audioEl.play();
+  currentlyPlaying = filename;
+  setPlayState(filename, true);
+}
+
+function setPlayState(filename, playing) {
+  const btn = document.getElementById('play-' + filename);
+  const seek = document.getElementById('seek-' + filename);
+  if (btn) {
+    btn.innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
+    btn.classList.toggle('playing', playing);
+  }
+  if (seek) seek.classList.toggle('visible', playing);
+}
+
+audioEl.addEventListener('timeupdate', () => {
+  if (!currentlyPlaying || !audioEl.duration) return;
+  const pct = (audioEl.currentTime / audioEl.duration) * 100;
+  const fill = document.getElementById('seekfill-' + currentlyPlaying);
+  if (fill) fill.style.width = pct + '%';
+});
+
+audioEl.addEventListener('ended', () => {
+  if (currentlyPlaying) {
+    setPlayState(currentlyPlaying, false);
+    currentlyPlaying = null;
+  }
+});
+
+function seekAudio(event, filename) {
+  if (currentlyPlaying !== filename) return;
+  const bar = event.currentTarget;
+  const pct = event.offsetX / bar.offsetWidth;
+  audioEl.currentTime = pct * audioEl.duration;
+}
+
+// ── Processing ──
+async function startProcessing() {
+  const btn = document.getElementById('processBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Processing…';
+  try {
+    await fetch('/api/process', {method: 'POST'});
+    pollStatus();
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = '▶ Process Files';
+    alert('Failed to start: ' + e);
+  }
+}
+
+async function pollStatus() {
+  const bar = document.getElementById('progressBar');
+  const fill = document.getElementById('progressFill');
+  const label = document.getElementById('progressLabel');
+  bar.classList.add('active');
+
+  const poll = setInterval(async () => {
+    try {
+      const res = await fetch('/api/status');
+      const s = await res.json();
+      if (s.total > 0) {
+        const pct = Math.round((s.current / s.total) * 100);
+        fill.style.width = pct + '%';
+        label.textContent = `${s.phase}: ${s.current}/${s.total} — ${s.current_file}`;
+      }
+      if (!s.running) {
+        clearInterval(poll);
+        bar.classList.remove('active');
+        const btn = document.getElementById('processBtn');
+        btn.disabled = false;
+        btn.textContent = '▶ Process Files';
+        if (s.error) {
+          label.textContent = 'Error: ' + s.error;
+          bar.classList.add('active');
+        }
+        loadResults();
+      }
+    } catch(e) { /* retry */ }
+  }, 2000);
+}
+
+// ── Re-identify speakers ──
+async function recluster() {
+  const numSpeakers = parseInt(document.getElementById('numSpeakers').value);
+  if (isNaN(numSpeakers) || numSpeakers < 2 || numSpeakers > 20) {
+    alert('Number of speakers must be between 2 and 20');
+    return;
+  }
+  const btn = document.getElementById('reclusterBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Re-identifying…';
+  try {
+    const res = await fetch(`/api/recluster?num_speakers=${numSpeakers}`, {method: 'POST'});
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Re-clustering failed');
+    }
+    currentFilter = 'all';
+    await loadResults();
+  } catch(e) {
+    alert(e.message || 'Re-clustering failed');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 Re-identify Speakers';
+  }
+}
+
+// ── Init ──
+loadResults();
+</script>
+
+</body>
+</html>

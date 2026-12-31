@@ -1,0 +1,28 @@
+services:
+  speaker-sorter:
+    build:
+      context: .
+    environment:
+      - WHISPER_MODEL=large-v3-turbo  # use a model you have cached (tiny|base|small|medium|large|large-v3-turbo)
+      - NUM_SPEAKERS=3              # expected number of distinct speakers
+      - UNKNOWN_PERCENTILE=90       # percentile threshold for "unknown" bucket
+      - AUDIO_DIR=/data/audio       # where OGG files live inside the container
+      - RESULTS_FILE=/data/results/results.json
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount your OGG folder here ↓
+      - ./audio:/data/audio:ro
+      # Persistent results so you don't re-process every restart
+      - ./results:/data/results
+      # Cache models across rebuilds
+      - ~/.cache/whisper:/root/.cache/whisper
+      - ~/.cache/huggingface:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
