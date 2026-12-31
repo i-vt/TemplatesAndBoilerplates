@@ -1,0 +1,22 @@
+# Extra index for torch wheels: PyPI's default torch bundles CUDA 13, which needs a
+# driver newer than 550.x (CUDA 12.4). The +cu124 local versions below exist ONLY on
+# this index, so pip resolves them deterministically regardless of the Dockerfile.
+--extra-index-url https://download.pytorch.org/whl/cu124
+
+fastapi==0.170.8
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pydantic>=2.7
+pydantic-settings>=2.3
+
+torch==2.6.0+cu124
+torchaudio==2.6.0+cu124
+coqui-tts==0.29.0
+qwen-tts==0.1.1
+faster-whisper==1.2.1
+av==14.2.0  # faster-whisper 1.2.1 calls av.open(..., metadata_errors=...), removed in av 15+;
+            # the loose av spec otherwise resolves to av 19 and every prep decode fails
+speechbrain==1.0.3  # 1.1.x requires torch>=2.7.1; torch is pinned to 2.6.0+cu124 (driver 550.x).
+            # app/services/similarity.py shims speechbrain 1.0.3's removed huggingface_hub kwargs.
+huggingface_hub==0.36.2
+transformers==4.57.3
