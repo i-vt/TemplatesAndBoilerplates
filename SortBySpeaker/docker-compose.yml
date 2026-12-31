@@ -3,16 +3,16 @@ services:
     build:
       context: .
     environment:
-      - WHISPER_MODEL=large-v3-turbo  # use a model you have cached (tiny|base|small|medium|large|large-v3-turbo)
-      - NUM_SPEAKERS=3              # expected number of distinct speakers
+      - WHISPER_MODEL=large-v3-turbo  # openai-whisper name; "turbo" also accepted (auto-aliased)
+      - NUM_SPEAKERS=6              # expected number of distinct speakers (auto-capped if too high)
       - UNKNOWN_PERCENTILE=90       # percentile threshold for "unknown" bucket
       - AUDIO_DIR=/data/audio       # where OGG files live inside the container
       - RESULTS_FILE=/data/results/results.json
     ports:
       - "8000:8000"
     volumes:
-      # Mount your OGG folder here ↓
-      - ./audio:/data/audio:ro
+      # Mount your OGG folder here — must be READ-WRITE for the delete feature to remove files
+      - ./audio:/data/audio
       # Persistent results so you don't re-process every restart
       - ./results:/data/results
       # Cache models across rebuilds

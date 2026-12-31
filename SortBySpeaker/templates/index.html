@@ -25,6 +25,7 @@
     --unknown-bg: rgba(123,125,139,0.08);
     --accent: #6c63ff;
     --accent-glow: rgba(108,99,255,0.3);
+    --danger: #ff6b6b;
   }
 
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -57,7 +58,7 @@
     font-size: 13px; color: var(--text-dim);
     font-family: 'JetBrains Mono', monospace;
   }
-  .header-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .header-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
   .speaker-control {
     display: flex; align-items: center; gap: 6px;
@@ -121,6 +122,7 @@
     display: flex; gap: 8px; padding: 16px 32px;
     flex-wrap: wrap; align-items: center;
   }
+  .filter-group { display: inline-flex; align-items: center; gap: 4px; }
   .filter-btn {
     font-family: 'DM Sans', sans-serif;
     font-size: 13px; font-weight: 500;
@@ -141,6 +143,15 @@
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px; opacity: 0.6;
   }
+  .dl-btn {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted);
+    font-size: 11px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.15s; flex-shrink: 0;
+  }
+  .dl-btn:hover { color: var(--accent); border-color: var(--accent); }
 
   .search-input {
     font-family: 'DM Sans', sans-serif;
@@ -172,8 +183,11 @@
     background: var(--surface);
     transition: all 0.15s;
     align-items: start;
+    cursor: pointer;
   }
   .entry:hover { border-color: var(--text-muted); background: var(--surface-hover); }
+  .entry.selected { border-color: var(--accent); }
+  .entry.armed { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 
   .play-btn {
     width: 44px; height: 44px; border-radius: 50%;
@@ -233,7 +247,9 @@
     background: linear-gradient(transparent, var(--surface));
     pointer-events: none;
   }
-  .entry:hover .entry-text.truncated::after {
+  .entry:hover .entry-text.truncated::after,
+  .entry.selected .entry-text.truncated::after,
+  .entry.armed .entry-text.truncated::after {
     background: linear-gradient(transparent, var(--surface-hover));
   }
 
@@ -242,6 +258,24 @@
     font-size: 12px; color: var(--accent);
     background: none; border: none; cursor: pointer;
     padding: 4px 0; margin-top: 2px;
+  }
+
+  .delete-btn {
+    width: 24px; height: 24px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted);
+    font-size: 13px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.15s; flex-shrink: 0;
+  }
+  .delete-btn:hover { color: var(--danger); border-color: var(--danger); }
+  .delete-btn.armed {
+    background: var(--danger); border-color: var(--danger); color: #fff;
+    width: auto; padding: 0 10px; font-size: 11px; font-weight: 600;
+  }
+  .delete-hint {
+    font-size: 11px; color: var(--danger);
+    font-family: 'JetBrains Mono', monospace;
   }
 
   /* ── Audio waveform / seek bar (inline) ── */
@@ -287,10 +321,13 @@
   <div class="header-actions">
     <div class="speaker-control">
       <label for="numSpeakers">Speakers:</label>
-      <input type="number" id="numSpeakers" class="num-input" value="3" min="2" max="20">
+      <input type="number" id="numSpeakers" class="num-input" value="__NUM_SPEAKERS__" min="2" max="20">
     </div>
     <button class="btn" id="reclusterBtn" onclick="recluster()" disabled>
       🔄 Re-identify Speakers
+    </button>
+    <button class="btn" id="downloadBtn" onclick="downloadCurrent()" disabled title="Download the files of the currently selected speaker as a zip">
+      ⬇ Download
     </button>
     <button class="btn btn-primary" id="processBtn" onclick="startProcessing()">
       ▶ Process Files
@@ -346,6 +383,8 @@ let allEntries = [];
 let currentFilter = 'all';
 let searchQuery = '';
 let currentlyPlaying = null;
+let selectedFile = null;   // entry selected by clicking
+let armedFile = null;      // entry waiting for Enter-confirmation to delete
 const audioEl = document.getElementById('globalAudio');
 
 // ── Load results ──
@@ -354,17 +393,30 @@ async function loadResults() {
     const res = await fetch('/api/results');
     const data = await res.json();
     if (data.files && data.files.length > 0) {
-      allEntries = data.files.sort((a, b) => a.sort_key.localeCompare(b.sort_key));
+      allEntries = data.files.sort((a, b) =>
+        String(a.sort_key).localeCompare(String(b.sort_key), undefined, {numeric: true}));
       buildFilterBar();
       renderEntries();
       document.getElementById('filterBar').style.display = 'flex';
-      document.getElementById('stats').textContent = `${allEntries.length} files processed`;
+      updateStats();
       document.getElementById('reclusterBtn').disabled = false;
+      document.getElementById('downloadBtn').disabled = false;
     }
   } catch(e) { console.error(e); }
 }
 
-// ── Dynamic filter bar ──
+function updateStats() {
+  const el = document.getElementById('stats');
+  if (allEntries.length > 0) {
+    el.textContent = `${allEntries.length} files processed`;
+  } else {
+    el.textContent = '—';
+    document.getElementById('reclusterBtn').disabled = true;
+    document.getElementById('downloadBtn').disabled = true;
+  }
+}
+
+// ── Dynamic filter bar (with per-speaker download buttons) ──
 function buildFilterBar() {
   const bar = document.getElementById('filterBar');
   const counts = {};
@@ -380,23 +432,48 @@ function buildFilterBar() {
     return a - b;
   });
 
-  let html = `<button class="filter-btn active" onclick="setFilter('all', this)">
-    All <span class="filter-count">${allEntries.length}</span>
-  </button>`;
+  let html = `<span class="filter-group">
+    <button class="filter-btn ${currentFilter === 'all' ? 'active' : ''}" onclick="setFilter('all', this)">
+      All <span class="filter-count">${allEntries.length}</span>
+    </button>
+    ${dlButton('all', allEntries.length)}
+  </span>`;
 
   speakerIds.forEach(id => {
     const color = speakerColor(id);
     const name = speakerName(id);
     const count = counts[String(id)] || 0;
-    html += `<button class="filter-btn" onclick="setFilter('${id}', this)">
-      <span class="filter-dot" style="background:${color}"></span>
-      ${name} <span class="filter-count">${count}</span>
-    </button>`;
+    html += `<span class="filter-group">
+      <button class="filter-btn ${String(currentFilter) === String(id) ? 'active' : ''}" onclick="setFilter('${id}', this)">
+        <span class="filter-dot" style="background:${color}"></span>
+        ${name} <span class="filter-count">${count}</span>
+      </button>
+      ${dlButton(id, count)}
+    </span>`;
   });
 
   html += `<input type="text" class="search-input" placeholder="Search transcripts…"
            value="${searchQuery}" oninput="searchFilter(this.value)">`;
   bar.innerHTML = html;
+}
+
+function dlButton(id, count) {
+  const label = id === 'all' ? 'all files' : `${speakerName(parseInt(id))} (${count} files)`;
+  return `<button class="dl-btn" title="Download ${label} as zip"
+           onclick="event.stopPropagation(); downloadSpeaker('${id}')">⬇</button>`;
+}
+
+function downloadSpeaker(id) {
+  const url = id === 'all' ? '/api/download' : '/api/download?speaker=' + encodeURIComponent(id);
+  const a = document.createElement('a');
+  a.href = url;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function downloadCurrent() {
+  downloadSpeaker(currentFilter);
 }
 
 function formatDuration(sec) {
@@ -411,8 +488,8 @@ function renderEntries() {
   const container = document.getElementById('entries');
   const filtered = allEntries.filter(e => {
     if (currentFilter !== 'all' && String(e.speaker) !== currentFilter) return false;
-    if (searchQuery && !e.text.toLowerCase().includes(searchQuery) &&
-        !e.display_name.toLowerCase().includes(searchQuery)) return false;
+    if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery) &&
+        !(e.display_name || '').toLowerCase().includes(searchQuery)) return false;
     return true;
   });
 
@@ -422,14 +499,14 @@ function renderEntries() {
   }
 
   container.innerHTML = filtered.map(e => {
-    const textLen = e.text.length;
+    const textLen = (e.text || '').length;
     const truncated = textLen > 200;
     const color = speakerColor(e.speaker);
     const bg = speakerBg(e.speaker);
     const name = speakerName(e.speaker);
     return `
-      <div class="entry" data-filename="${e.filename}">
-        <button class="play-btn" id="play-${e.filename}" onclick="togglePlay('${e.filename}')">
+      <div class="entry" data-filename="${e.filename}" onclick="entryClick(event, '${e.filename}')">
+        <button class="play-btn" id="play-${e.filename}" onclick="event.stopPropagation(); togglePlay('${e.filename}')">
           ${PLAY_SVG}
         </button>
         <div class="entry-content">
@@ -438,17 +515,21 @@ function renderEntries() {
             <span class="speaker-badge" style="background:${bg};color:${color}">${name}</span>
             <span class="entry-duration">${formatDuration(e.duration)}</span>
             <span class="entry-lang">${e.language || ''}</span>
+            <span class="delete-hint" style="display:none">Press <b>Enter</b> to delete, <b>Esc</b> to cancel</span>
+            <button class="delete-btn" title="Delete this file (or select + Backspace, Enter to confirm)"
+                    onclick="event.stopPropagation(); armDelete('${e.filename}')">✕</button>
           </div>
           <div class="entry-text ${truncated ? 'truncated' : ''}" id="text-${e.filename}">
-            ${escapeHtml(e.text) || '<em style="opacity:0.4">No speech detected</em>'}
+            ${escapeHtml(e.text || '') || '<em style="opacity:0.4">No speech detected</em>'}
           </div>
-          ${truncated ? `<button class="expand-btn" onclick="toggleExpand('${e.filename}', this)">Show more</button>` : ''}
-          <div class="audio-seek" id="seek-${e.filename}" onclick="seekAudio(event, '${e.filename}')">
+          ${truncated ? `<button class="expand-btn" onclick="event.stopPropagation(); toggleExpand('${e.filename}', this)">Show more</button>` : ''}
+          <div class="audio-seek" id="seek-${e.filename}" onclick="event.stopPropagation(); seekAudio(event, '${e.filename}')">
             <div class="audio-seek-fill" id="seekfill-${e.filename}"></div>
           </div>
         </div>
       </div>`;
   }).join('');
+  updateEntryStates();
 }
 
 function escapeHtml(str) {
@@ -458,7 +539,7 @@ function escapeHtml(str) {
 }
 
 function setFilter(f, btn) {
-  currentFilter = f;
+  currentFilter = String(f);
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderEntries();
@@ -475,6 +556,96 @@ function toggleExpand(filename, btn) {
   el.classList.toggle('truncated');
   btn.textContent = el.classList.contains('expanded') ? 'Show less' : 'Show more';
 }
+
+// ── Selection & deletion ──
+function entryClick(event, filename) {
+  if (event.target.closest('button')) return;
+  selectedFile = filename;
+  armedFile = null;
+  updateEntryStates();
+}
+
+function armDelete(filename) {
+  armedFile = filename;
+  selectedFile = filename;
+  updateEntryStates();
+}
+
+function cancelDelete() {
+  armedFile = null;
+  updateEntryStates();
+}
+
+function updateEntryStates() {
+  document.querySelectorAll('.entry').forEach(el => {
+    const fn = el.dataset.filename;
+    el.classList.toggle('selected', fn === selectedFile && !armedFile);
+    el.classList.toggle('armed', fn === armedFile);
+    const btn = el.querySelector('.delete-btn');
+    if (btn) {
+      const armed = fn === armedFile;
+      btn.classList.toggle('armed', armed);
+      btn.textContent = armed ? '✕ delete?' : '✕';
+      btn.title = armed ? 'Press Enter to confirm, Esc to cancel' : 'Delete this file (or select + Backspace, Enter to confirm)';
+    }
+    const hint = el.querySelector('.delete-hint');
+    if (hint) hint.style.display = fn === armedFile ? 'inline' : 'none';
+  });
+}
+
+async function confirmDelete() {
+  if (!armedFile) return;
+  const fn = armedFile;
+  try {
+    const res = await fetch('/api/files/' + encodeURIComponent(fn), {method: 'DELETE'});
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'Delete failed');
+    allEntries = allEntries.filter(e => e.filename !== fn);
+    if (currentlyPlaying === fn) {
+      audioEl.pause();
+      currentlyPlaying = null;
+    }
+    armedFile = null;
+    if (selectedFile === fn) selectedFile = null;
+    buildFilterBar();
+    renderEntries();
+    updateStats();
+    if (data.note) alert(data.note);
+  } catch(e) {
+    alert(e.message || 'Delete failed');
+    armedFile = null;
+    updateEntryStates();
+  }
+}
+
+// Keyboard: click an entry to select it, Backspace arms deletion, Enter confirms, Esc cancels
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea') {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.key === 'Backspace' || e.key === 'Delete') {
+    if (selectedFile && !armedFile) {
+      e.preventDefault();
+      armDelete(selectedFile);
+    } else if (armedFile) {
+      e.preventDefault();
+    }
+  } else if (e.key === 'Enter') {
+    if (armedFile) {
+      e.preventDefault();
+      confirmDelete();
+    }
+  } else if (e.key === 'Escape') {
+    if (armedFile) {
+      cancelDelete();
+    } else if (selectedFile) {
+      selectedFile = null;
+      updateEntryStates();
+    }
+  }
+});
 
 // ── Audio playback ──
 function togglePlay(filename) {
@@ -549,7 +720,10 @@ async function pollStatus() {
     try {
       const res = await fetch('/api/status');
       const s = await res.json();
-      if (s.total > 0) {
+      if (s.phase === 'loading models') {
+        fill.style.width = '2%';
+        label.textContent = 'Loading ML models (first run downloads them — can take several minutes)…';
+      } else if (s.total > 0) {
         const pct = Math.round((s.current / s.total) * 100);
         fill.style.width = pct + '%';
         label.textContent = `${s.phase}: ${s.current}/${s.total} — ${s.current_file}`;
@@ -563,6 +737,7 @@ async function pollStatus() {
         if (s.error) {
           label.textContent = 'Error: ' + s.error;
           bar.classList.add('active');
+          alert('Processing failed: ' + s.error);
         }
         loadResults();
       }
